@@ -1,4 +1,4 @@
-name: Mozkey Apple Silicon development build
+name: Mozkey Audio Context for Apple Silicon
 
 on:
   workflow_dispatch:
@@ -20,6 +20,20 @@ jobs:
         run: |
           test "$(uname -m)" = arm64
           xcodebuild -version
+
+      - name: Build the audio capture app
+        run: |
+          app="$RUNNER_TEMP/Mozkey Audio Context.app"
+          mkdir -p "$app/Contents/MacOS" dist-mozkey-audio
+          cp src/mac/audio_context/Info.plist "$app/Contents/Info.plist"
+          plutil -lint "$app/Contents/Info.plist"
+          xcrun swiftc -parse-as-library -O -target arm64-apple-macosx26.0 \
+            src/mac/audio_context/AudioInput.swift src/mac/audio_context/AudioContextApp.swift \
+            -o "$app/Contents/MacOS/MozkeyAudioContext"
+          codesign --force --sign - "$app"
+          codesign --verify --strict "$app"
+          /usr/bin/lipo "$app/Contents/MacOS/MozkeyAudioContext" -verify_arch arm64
+          ditto -c -k --keepParent "$app" dist-mozkey-audio/Mozkey-Audio-Context.app.zip
 
       - name: Prepare the daily dictionary
         shell: pwsh
@@ -51,11 +65,11 @@ jobs:
         working-directory: src
         run: python3 build_tools/build_qt.py --release --confirm_license --macos_cpus=arm64
 
-      - name: Build a guarded development package
+      - name: Build a package with Mozkey's release preflight
         working-directory: src
         run: |
           bazelisk build --config=oss_macos --config=release_build \
-            --macos_cpus=arm64 //mac:package
+            --macos_cpus=arm64 --define=MOZKEY_INSTALLABLE=1 //mac:package
 
       - name: Check the package contents
         run: |
@@ -68,17 +82,22 @@ jobs:
 
           root = Path(sys.argv[1])
           preinstall, = root.rglob("preinstall")
-          if "stage-1 PKG is NOT INSTALLABLE" not in preinstall.read_text():
-              sys.exit("The package is missing the development installation guard")
+          expected = Path("src/bazel-bin/mac/preflight.sh")
+          if preinstall.read_bytes() != expected.read_bytes():
+              sys.exit("The packaged installer check differs from the generated release preflight")
+          if "_mozkey_valid_pkg_version" not in preinstall.read_text():
+              sys.exit("The package is missing the release preflight checks")
           executable, = root.glob("**/Mozc.app/Contents/MacOS/Mozc")
           subprocess.run(["/usr/bin/lipo", str(executable), "-verify_arch", "arm64"],
                          check=True)
           PY
+          cp src/bazel-bin/mac/Mozc.pkg dist-mozkey-audio/Mozkey-Audio-Context-arm64.pkg
+          cp src/mac/audio_context/README.md dist-mozkey-audio/README-ja.md
 
-      - name: Upload the guarded package
+      - name: Upload the installer and audio capture app
         uses: actions/upload-artifact@v6
         with:
-          name: mozkey-macos-arm64-guarded-${{ github.run_id }}
-          path: src/bazel-bin/mac/Mozc.pkg
+          name: mozkey-audio-context-arm64-${{ github.run_id }}
+          path: dist-mozkey-audio/
           if-no-files-found: error
           retention-days: 7

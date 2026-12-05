@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDisplayName</key>
+  <string>Mozkey 音声コンテキスト</string>
+  <key>CFBundleName</key>
+  <string>Mozkey Audio Context</string>
+  <key>CFBundleIdentifier</key>
+  <string>jp.mozkey.audiocontext</string>
+  <key>CFBundleExecutable</key>
+  <string>MozkeyAudioContext</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>0.1</string>
+  <key>CFBundleVersion</key>
+  <string>1</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>26.0</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>話された用語をMac上で認識し、Mozkeyの変換候補の順位に反映します。</string>
+</dict>
+</plist>

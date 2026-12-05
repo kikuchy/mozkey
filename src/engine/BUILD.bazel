@@ -493,6 +493,13 @@ mozc_cc_library(
 )
 
 mozc_cc_library(
+    name = "audio_context_ipc",
+    srcs = ["audio_context_ipc.cc"],
+    hdrs = ["audio_context_ipc.h"],
+    deps = [":audio_context_reranker"],
+)
+
+mozc_cc_library(
     name = "contextual_candidate_reranker",
     srcs = ["contextual_candidate_reranker.cc"],
     hdrs = ["contextual_candidate_reranker.h"],
@@ -553,6 +560,8 @@ mozc_cc_library(
     hdrs = ["engine_converter.h"],
     visibility = ["//session:__pkg__"],
     deps = [
+        ":audio_context_ipc",
+        ":audio_context_reranker",
         ":candidate_deletion",
         ":candidate_list",
         ":contextual_candidate_reranker",

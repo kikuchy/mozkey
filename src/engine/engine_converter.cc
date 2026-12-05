@@ -32,6 +32,7 @@
 #include "engine/engine_converter.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -57,6 +58,8 @@
 #include "converter/candidate.h"
 #include "converter/converter_interface.h"
 #include "converter/segments.h"
+#include "engine/audio_context_ipc.h"
+#include "engine/audio_context_reranker.h"
 #include "engine/candidate_deletion.h"
 #include "engine/candidate_list.h"
 #include "engine/contextual_candidate_reranker.h"
@@ -79,6 +82,37 @@ namespace {
 
 using ::mozc::commands::Request;
 using ::mozc::config::Config;
+
+void PromoteAudioContextCandidate(Segment& segment) {
+  const auto snapshot = ReadAudioContext();
+  if (!snapshot) {
+    return;
+  }
+  using converter::Attribute;
+  using converter::RankingConstraint;
+  std::array<AudioContextCandidate, 5> candidates;
+  const size_t size = std::min(segment.candidates_size(), candidates.size());
+  for (size_t i = 0; i < size; ++i) {
+    const auto& candidate = segment.candidate(i);
+    candidates[i] = {
+        candidate.key, candidate.value, candidate.cost,
+        (candidate.attributes & (Attribute::USER_DICTIONARY |
+                                 Attribute::NO_MODIFICATION |
+                                 Attribute::USER_SEGMENT_HISTORY_REWRITER)) != 0,
+        candidate.effective_converted_segment_count() == 1 &&
+            !(candidate.attributes & (Attribute::COMMAND_CANDIDATE |
+                                       Attribute::NUMBER |
+                                       Attribute::PARTIALLY_KEY_CONSUMED)) &&
+            !(candidate.ranking_constraints & RankingConstraint::NO_TOP)};
+  }
+  const auto promotion = FindAudioContextPromotion(
+      segment.key(), std::span(candidates).first(size), *snapshot,
+      {.enabled = true}, AudioContextClock::now());
+  if (promotion.has_value()) {
+    segment.mutable_candidate(*promotion)->attributes |= Attribute::NO_LEARNING;
+    segment.move_candidate(*promotion, 0);
+  }
+}
 
 bool IsAsciiDigit(char c) { return c >= '0' && c <= '9'; }
 
@@ -282,6 +316,7 @@ EngineConverter::EngineConverter(
   conversion_preferences_.request_suggestion = true;
   candidate_list_.set_page_size(request_->candidate_page_size());
   SetConfig(std::move(config));
+  ReadAudioContext();
 }
 
 bool EngineConverter::CheckState(
@@ -363,6 +398,11 @@ bool EngineConverter::Convert(const composer::Composer& composer,
           break;
         }
       }
+    } else if (!conversion_request.incognito_mode() &&
+               !context.is_private_input() &&
+               context.input_field_type() != commands::Context::PASSWORD &&
+               composer.GetInputFieldType() != commands::Context::PASSWORD) {
+      PromoteAudioContextCandidate(*segment);
     }
   }
 
