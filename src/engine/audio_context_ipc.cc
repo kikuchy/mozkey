@@ -15,9 +15,11 @@
 
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -59,7 +61,8 @@ class AudioContextReceiver {
       return;
     }
     const std::string lock_path = directory + "mozkey-audio-context-v1.lock";
-    const int lock = open(lock_path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
+    const int lock =
+        open(lock_path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
     if (lock < 0) {
       return;
     }
@@ -77,7 +80,8 @@ class AudioContextReceiver {
     std::memcpy(address.sun_path, path.c_str(), path.size() + 1);
     address.sun_len = SUN_LEN(&address);
     unlink(path.c_str());
-    if (bind(fd, reinterpret_cast<const sockaddr*>(&address), address.sun_len) == 0) {
+    if (bind(fd, reinterpret_cast<const sockaddr*>(&address), address.sun_len) ==
+        0) {
       if (chmod(path.c_str(), 0600) == 0) {
         ReadMessages(fd);
       }
@@ -101,7 +105,8 @@ class AudioContextReceiver {
       const auto now = AudioContextClock::now();
       if (last_message.has_value() && now - *last_message >= 60s) {
         context.Clear();
-        std::atomic_store(&snapshot_, std::shared_ptr<const AudioContextSnapshot>());
+        std::atomic_store(&snapshot_,
+                          std::shared_ptr<const AudioContextSnapshot>());
         partial.reset();
         last_message.reset();
       }
@@ -115,7 +120,8 @@ class AudioContextReceiver {
       std::string_view message(data.data(), length);
       if (message == "C") {
         context.Clear();
-        std::atomic_store(&snapshot_, std::shared_ptr<const AudioContextSnapshot>());
+        std::atomic_store(&snapshot_,
+                          std::shared_ptr<const AudioContextSnapshot>());
         partial.reset();
         last_message.reset();
         continue;
@@ -142,8 +148,8 @@ class AudioContextReceiver {
       context.Update(id, ++revision, *partial, is_final,
                      std::span(terms).first(count), now);
       last_message = now;
-      std::atomic_store(&snapshot_,
-                        std::make_shared<const AudioContextSnapshot>(context.Snapshot(now)));
+      std::atomic_store(&snapshot_, std::make_shared<const AudioContextSnapshot>(
+                                        context.Snapshot(now)));
       if (is_final) {
         partial.reset();
       }

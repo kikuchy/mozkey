@@ -59,7 +59,7 @@ jobs:
           python3 src/mac/preflight_mozkey_release_test.py
           cd src
           bazelisk test --config=oss_macos --macos_cpus=arm64 \
-            --test_output=errors //engine:audio_context_reranker_test
+            --test_output=all //engine:audio_context_reranker_test //engine:audio_context_ipc_test
 
       - name: Build Qt for Apple Silicon
         working-directory: src

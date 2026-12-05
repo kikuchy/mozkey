@@ -39,6 +39,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -90,7 +91,7 @@ void PromoteAudioContextCandidate(Segment& segment) {
   }
   using converter::Attribute;
   using converter::RankingConstraint;
-  std::array<AudioContextCandidate, 5> candidates;
+  std::array<AudioContextCandidate, kAudioContextCandidateLimit> candidates;
   const size_t size = std::min(segment.candidates_size(), candidates.size());
   for (size_t i = 0; i < size; ++i) {
     const auto& candidate = segment.candidate(i);

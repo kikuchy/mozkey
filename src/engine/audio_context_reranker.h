@@ -15,6 +15,7 @@
 namespace mozc::engine {
 
 using AudioContextClock = std::chrono::steady_clock;
+inline constexpr size_t kAudioContextCandidateLimit = 20;
 
 class AudioContextSnapshot {
  public:

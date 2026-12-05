@@ -12,12 +12,11 @@ using std::chrono::seconds;
 constexpr size_t kMaxResults = 128;
 constexpr size_t kMaxTermsPerResult = 16;
 constexpr size_t kMaxTermBytes = 96;
-constexpr size_t kCandidateLimit = 5;
-constexpr int kMaxCostDifference = 700;
+constexpr int kMaxCostDifference = 2500;
 constexpr double kMaxEvidence = 2.0;
 constexpr double kVolatileWeight = 0.25;
 constexpr double kPromotionThreshold = 0.6;
-constexpr double kRankPenalty = 0.15;
+constexpr double kRankPenalty = 0.02;
 
 }  // namespace
 
@@ -126,7 +125,7 @@ std::optional<size_t> FindAudioContextPromotion(
   double best_score =
       influence * context.EvidenceFor(top.value, now) + kPromotionThreshold;
   std::optional<size_t> promotion;
-  const size_t limit = std::min(candidates.size(), kCandidateLimit);
+  const size_t limit = std::min(candidates.size(), kAudioContextCandidateLimit);
   for (size_t i = 1; i < limit; ++i) {
     const AudioContextCandidate& candidate = candidates[i];
     if (candidate.protected_rank) {

@@ -165,12 +165,28 @@ TEST(AudioContextRerankerTest, RequiresAnEligibleSameReadingCandidateNearTop) {
   EXPECT_FALSE(FindAudioContextPromotion("こうせい", candidates, snapshot,
                                          kEnabled, kNow));
 
-  const std::array<AudioContextCandidate, 6> ranked{{
-      kKousei[0], kKousei[1], {"こうせい", "厚生", 1330},
-      {"こうせい", "更生", 1350}, {"こうせい", "恒星", 1390}, kKousei[2],
-  }};
+  std::array<AudioContextCandidate, kAudioContextCandidateLimit + 1> ranked;
+  ranked.fill(kKousei[0]);
+  ranked.back() = kKousei[2];
   EXPECT_FALSE(FindAudioContextPromotion("こうせい", ranked, snapshot,
                                          kEnabled, kNow));
+}
+
+TEST(AudioContextRerankerTest, FindsKouseiHomophoneBelowTheFirstFive) {
+  // Costs are from the checked-in Japanese dictionary for this reading.
+  constexpr std::array<AudioContextCandidate, 9> candidates{{
+      {"こうせい", "厚生", 3172}, {"こうせい", "構成", 3392},
+      {"こうせい", "公正", 3717}, {"こうせい", "こうせい", 4084},
+      {"こうせい", "後世", 4131}, {"こうせい", "江青", 4658},
+      {"こうせい", "康成", 4904}, {"こうせい", "校正", 5033},
+      {"こうせい", "更生", 5126},
+  }};
+  AudioContextBuffer buffer;
+  ASSERT_TRUE(buffer.Update(1, 1, kNow, true,
+                            std::array<std::string_view, 1>{"校正"}, kNow));
+  EXPECT_EQ(FindAudioContextPromotion("こうせい", candidates,
+                                      buffer.Snapshot(kNow), kEnabled, kNow),
+            7);
 }
 
 TEST(AudioContextRerankerTest, BoundsHistoryAndInputSize) {

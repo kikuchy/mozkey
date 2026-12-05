@@ -590,6 +590,20 @@ mozc_cc_library(
 )
 
 mozc_cc_test(
+    name = "audio_context_ipc_test",
+    size = "small",
+    srcs = ["audio_context_ipc_test.cc"],
+    tags = ["local", "manual"],
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [
+        ":audio_context_ipc",
+        ":audio_context_reranker",
+        "@com_google_googletest//:gtest",
+        "@com_google_googletest//:gtest_main",
+    ],
+)
+
+mozc_cc_test(
     name = "audio_context_reranker_test",
     size = "small",
     srcs = ["audio_context_reranker_test.cc"],
