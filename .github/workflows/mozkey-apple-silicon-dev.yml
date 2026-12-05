@@ -1,0 +1,84 @@
+name: Mozkey Apple Silicon development build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build_arm64:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - name: Check out the selected revision
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Verify the Apple Silicon build environment
+        run: |
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+
+      - name: Prepare the daily dictionary
+        shell: pwsh
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: utf-8
+        run: |
+          $ErrorActionPreference = "Stop"
+          ./tools/dictionary/prepare_daily_dictionary.ps1
+
+      - name: Restore dependency downloads
+        uses: actions/cache@v5
+        with:
+          path: src/third_party_cache
+          key: mozkey-dev-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/build_tools/update_deps.py') }}
+
+      - name: Install build dependencies
+        working-directory: src
+        run: python3 build_tools/update_deps.py
+
+      - name: Test audio context ranking and installer preflight
+        run: |
+          python3 src/mac/preflight_mozkey_release_test.py
+          cd src
+          bazelisk test --config=oss_macos --macos_cpus=arm64 \
+            --test_output=errors //engine:audio_context_reranker_test
+
+      - name: Build Qt for Apple Silicon
+        working-directory: src
+        run: python3 build_tools/build_qt.py --release --confirm_license --macos_cpus=arm64
+
+      - name: Build a guarded development package
+        working-directory: src
+        run: |
+          bazelisk build --config=oss_macos --config=release_build \
+            --macos_cpus=arm64 //mac:package
+
+      - name: Check the package contents
+        run: |
+          inspection_dir="$(mktemp -d "$RUNNER_TEMP/mozkey-package.XXXXXX")"
+          /usr/sbin/pkgutil --expand-full src/bazel-bin/mac/Mozc.pkg "$inspection_dir/expanded"
+          python3 - "$inspection_dir/expanded" <<'PY'
+          from pathlib import Path
+          import subprocess
+          import sys
+
+          root = Path(sys.argv[1])
+          preinstall, = root.rglob("preinstall")
+          if "stage-1 PKG is NOT INSTALLABLE" not in preinstall.read_text():
+              sys.exit("The package is missing the development installation guard")
+          executable, = root.glob("**/Mozc.app/Contents/MacOS/Mozc")
+          subprocess.run(["/usr/bin/lipo", "-verify_arch", "arm64", str(executable)],
+                         check=True)
+          PY
+
+      - name: Upload the guarded package
+        uses: actions/upload-artifact@v6
+        with:
+          name: mozkey-macos-arm64-guarded-${{ github.run_id }}
+          path: src/bazel-bin/mac/Mozc.pkg
+          if-no-files-found: error
+          retention-days: 7

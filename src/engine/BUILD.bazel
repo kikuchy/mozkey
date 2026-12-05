@@ -487,6 +487,12 @@ mozc_cc_library(
 )
 
 mozc_cc_library(
+    name = "audio_context_reranker",
+    srcs = ["audio_context_reranker.cc"],
+    hdrs = ["audio_context_reranker.h"],
+)
+
+mozc_cc_library(
     name = "contextual_candidate_reranker",
     srcs = ["contextual_candidate_reranker.cc"],
     hdrs = ["contextual_candidate_reranker.h"],
@@ -571,6 +577,17 @@ mozc_cc_library(
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/log:check",
         "@com_google_absl//absl/strings",
+    ],
+)
+
+mozc_cc_test(
+    name = "audio_context_reranker_test",
+    size = "small",
+    srcs = ["audio_context_reranker_test.cc"],
+    deps = [
+        ":audio_context_reranker",
+        "@com_google_googletest//:gtest",
+        "@com_google_googletest//:gtest_main",
     ],
 )
 
