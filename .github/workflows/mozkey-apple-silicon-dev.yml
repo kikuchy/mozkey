@@ -71,7 +71,7 @@ jobs:
           if "stage-1 PKG is NOT INSTALLABLE" not in preinstall.read_text():
               sys.exit("The package is missing the development installation guard")
           executable, = root.glob("**/Mozc.app/Contents/MacOS/Mozc")
-          subprocess.run(["/usr/bin/lipo", "-verify_arch", "arm64", str(executable)],
+          subprocess.run(["/usr/bin/lipo", str(executable), "-verify_arch", "arm64"],
                          check=True)
           PY
 
