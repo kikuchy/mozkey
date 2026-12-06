@@ -13,6 +13,7 @@ common:prod_linux_dev --noenable_platform_specific_config --config=linux_env --d
 
 common:macos          --config=macos_env --define TARGET=oss_macos
 common:oss_macos      --noenable_platform_specific_config --config=macos_env --define TARGET=oss_macos
+common:macos_audio_context --config=oss_macos --define MOZKEY_MAC_AUDIO_CONTEXT=1
 common:prod_macos     --noenable_platform_specific_config --config=macos_env --define TARGET=prod_macos
 common:prod_macos_dev --noenable_platform_specific_config --config=macos_env --define TARGET=prod_macos --config=dev_channel
 

@@ -7,6 +7,8 @@
 
 namespace mozc::engine {
 
+inline constexpr char kAudioContextSocketName[] = "mozkey-audio-variant.sock";
+
 std::shared_ptr<const AudioContextSnapshot> ReadAudioContext();
 
 }  // namespace mozc::engine

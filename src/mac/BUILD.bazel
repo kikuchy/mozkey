@@ -413,6 +413,7 @@ mozc_objc_library(
     ],
     tags = ["manual"],
     deps = [
+        "//base:const",
         "//base:init_mozc",
         "//base:url",
         "//base:version",

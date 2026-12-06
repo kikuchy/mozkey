@@ -1,15 +1,17 @@
 # Mozkey 音声コンテキスト
 
-Apple Silicon 搭載の macOS 26 で使う検証版です。GitHub Actions の `Mozkey Audio Context for Apple Silicon` が、Mozkey のインストーラーと音声取得アプリを同じ成果物に収録します。
+Apple Silicon 搭載の macOS 26 で使う検証版です。通常の Mozkey に加えて別の入力ソース「ひらがな (Mozkey 音声版)」を追加します。GitHub Actions の `Mozkey Audio Context for Apple Silicon` が、入力ソースと音声取得アプリを収録した一つのインストーラーを生成します。
 
 ## インストールと動作確認
 
-1. `Mozkey-Audio-Context-arm64.pkg` を、既存の Mozkey や Mozc が入っていない検証環境で開きます。インストーラーは Mozkey 標準のリリース用事前チェックを実行します。この検証版は Developer ID 署名・公証を行っていません。macOS の扱いは [Mozkey のインストール手順](https://github.com/koyasi777/mozkey#macos-のインストールと初期設定)を参照してください。
-2. ログアウト・再ログイン後に、システム設定の「キーボード → テキスト入力 → 編集」で「ひらがな（Mozkey）」を選びます。`Mozkey-Audio-Context.app.zip` を展開し、`Mozkey Audio Context.app` を開きます。
+1. `Mozkey-Audio-Context-Side-by-Side-arm64.pkg` を開きます。音声版専用のインストール先だけを対象に、既存ファイルの識別子やシンボリックリンクを事前に確認します。この検証版は未公証です。macOS の扱いは [Mozkey のインストール手順](https://github.com/koyasi777/mozkey#macos-のインストールと初期設定)を参照してください。
+2. ログアウト・再ログイン後に、システム設定の「キーボード → テキスト入力 → 編集」で「ひらがな (Mozkey 音声版)」を追加します。メニューバーで通常の Mozkey と音声版を選べます。Finder で `/Applications/MozkeyAudioContext/Mozkey Audio Context.app` を開きます。
 3. マイク、システム音声、または開いているアプリを選び、「認識開始」を押します。マイクは macOS の既定の入力装置を使います。アプリとシステムの出力音声には macOS の「画面とシステムオーディオ収録」の許可が必要です。初回に Apple の日本語認識モデルが必要な場合は導入します。
-4. テキストエディットで Mozkey を選び、「構成」または「校正」を含む音声で補助アプリに対象の語が出ることを確認します。その後「こうせい」とキーボードで入力し、スペースで変換します。「停止」してから同じ入力を試すと、音声補正がない場合の候補順と比べられます。ユーザー辞書や固定候補がある読みでは、既存の順位が優先されます。
+4. テキストエディットで「ひらがな (Mozkey 音声版)」を選び、「構成」または「校正」を含む音声で補助アプリに対象の語が出ることを確認します。その後「こうせい」とキーボードで入力し、スペースで変換します。「停止」してから同じ入力を試すと、音声補正がない場合の候補順と比べられます。ユーザー辞書や固定候補がある読みでは、既存の順位が優先されます。
 
-撤去する場合は音声取得アプリを停止・終了し、Mozkey 以外の入力ソースに切り替えてから `/Applications/Mozc/UninstallMozc.app` を使います。音声取得アプリは展開した場所から削除できます。
+音声版の辞書と設定は `~/Library/Application Support/MozkeyAudioContext` に保存します。通常版のプロファイルとは独立して作られます。
+
+音声版を削除する場合は音声取得アプリを停止・終了し、通常版など別の入力ソースに切り替えてから `/Applications/MozkeyAudioContext/UninstallMozkeyAudioContext.app` を使います。音声版の辞書・設定は、再インストールで使えるようプロファイルに残ります。
 
 ## 処理と検証範囲
 

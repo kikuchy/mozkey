@@ -53,7 +53,10 @@ TEST_F(SystemUtilTest, GetUserProfileDirectory) {
 
 #elif defined(_WIN32)
 #elif defined(__APPLE__)
-  // TODO(komatsu): write a test.
+#if defined(MOZKEY_MAC_AUDIO_CONTEXT_BUILD)
+  EXPECT_TRUE(SystemUtil::GetUserProfileDirectory().ends_with(
+      "/Application Support/MozkeyAudioContext"));
+#endif
 
 #elif defined(__linux__)
   EnvironMock environ_mock;

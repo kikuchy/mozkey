@@ -135,14 +135,21 @@ inline constexpr wchar_t kElevatedProcessDisabledKey[] =
     L"Software\\Policies\\Mozc Project\\Mozc\\Preferences";
 #endif  // GOOGLE_JAPANESE_INPUT_BUILD
 #elif defined(__APPLE__)
+#if defined(MOZKEY_MAC_AUDIO_CONTEXT_BUILD)
+#define MOZC_MAC_APP_NAME "MozkeyAudioContext"
+#define MOZC_MAC_BUNDLE_ID "jp.mozkey.inputmethod.AudioContext"
+#elif defined(GOOGLE_JAPANESE_INPUT_BUILD)
+#define MOZC_MAC_APP_NAME kProductPrefix
+#define MOZC_MAC_BUNDLE_ID "com.google.inputmethod.Japanese"
+#else
+#define MOZC_MAC_APP_NAME kProductPrefix
+#define MOZC_MAC_BUNDLE_ID "org.mozc.inputmethod.Japanese"
+#endif
+#define MOZC_MAC_INSTALL_PATH "/Library/Input Methods/" MOZC_MAC_APP_NAME ".app"
 inline constexpr char kMozcServerName[] = kProductPrefix "Converter.app";
 inline constexpr char kMozcRenderer[] = kProductPrefix "Renderer.app";
 inline constexpr char kMozcTool[] = kProductPrefix "Tool.app";
-#ifdef GOOGLE_JAPANESE_INPUT_BUILD
-inline constexpr char kEventPathPrefix[] = "GoogleJapaneseInput.event.";
-#else   // GOOGLE_JAPANESE_INPUT_BUILD
-inline constexpr char kEventPathPrefix[] = "Mozc.event.";
-#endif  // GOOGLE_JAPANESE_INPUT_BUILD
+inline constexpr char kEventPathPrefix[] = MOZC_MAC_APP_NAME ".event.";
 #else   // __linux__ including __ANDROID__
 inline constexpr char kMozcServerName[] = "mozc_server";
 inline constexpr char kMozcRenderer[] = "mozc_renderer";

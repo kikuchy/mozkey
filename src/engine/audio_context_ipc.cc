@@ -4,7 +4,7 @@
 #include <TargetConditionals.h>
 #endif
 
-#if defined(__APPLE__) && TARGET_OS_OSX
+#if defined(MOZKEY_MAC_AUDIO_CONTEXT_BUILD) && defined(__APPLE__) && TARGET_OS_OSX
 #include <fcntl.h>
 #include <poll.h>
 #include <sys/file.h>
@@ -26,7 +26,7 @@
 #endif
 
 namespace mozc::engine {
-#if defined(__APPLE__) && TARGET_OS_OSX
+#if defined(MOZKEY_MAC_AUDIO_CONTEXT_BUILD) && defined(__APPLE__) && TARGET_OS_OSX
 namespace {
 
 class AudioContextReceiver {
@@ -56,11 +56,11 @@ class AudioContextReceiver {
         !S_ISDIR(info.st_mode) || (info.st_mode & 0077) != 0) {
       return;
     }
-    const std::string path = directory + "mozkey-audio-context-v1.sock";
+    const std::string path = directory + kAudioContextSocketName;
     if (path.size() >= sizeof(address.sun_path)) {
       return;
     }
-    const std::string lock_path = directory + "mozkey-audio-context-v1.lock";
+    const std::string lock_path = path + ".lock";
     const int lock =
         open(lock_path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
     if (lock < 0) {
@@ -165,7 +165,7 @@ class AudioContextReceiver {
 #endif
 
 std::shared_ptr<const AudioContextSnapshot> ReadAudioContext() {
-#if defined(__APPLE__) && TARGET_OS_OSX
+#if defined(MOZKEY_MAC_AUDIO_CONTEXT_BUILD) && defined(__APPLE__) && TARGET_OS_OSX
   static AudioContextReceiver receiver;
   return receiver.Snapshot();
 #else

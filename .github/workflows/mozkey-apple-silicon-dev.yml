@@ -33,7 +33,6 @@ jobs:
           codesign --force --sign - "$app"
           codesign --verify --strict "$app"
           /usr/bin/lipo "$app/Contents/MacOS/MozkeyAudioContext" -verify_arch arm64
-          ditto -c -k --keepParent "$app" dist-mozkey-audio/Mozkey-Audio-Context.app.zip
 
       - name: Prepare the daily dictionary
         shell: pwsh
@@ -54,47 +53,41 @@ jobs:
         working-directory: src
         run: python3 build_tools/update_deps.py
 
-      - name: Test audio context ranking and installer preflight
+      - name: Test package isolation and audio context
         run: |
           python3 src/mac/preflight_mozkey_release_test.py
           cd src
-          bazelisk test --config=oss_macos --macos_cpus=arm64 \
-            --test_output=all //engine:audio_context_reranker_test //engine:audio_context_ipc_test
+          python3 -B -m unittest mac.audio_context.build_side_by_side_test -v
+          bazelisk test --config=macos_audio_context --macos_cpus=arm64 \
+            --test_output=all //engine:audio_context_reranker_test //engine:audio_context_ipc_test \
+            //base:system_util_test //zenz:zenz_unix_socket_path_test
 
       - name: Build Qt for Apple Silicon
         working-directory: src
         run: python3 build_tools/build_qt.py --release --confirm_license --macos_cpus=arm64
 
-      - name: Build a package with Mozkey's release preflight
+      - name: Build the independent audio edition
         working-directory: src
         run: |
-          bazelisk build --config=oss_macos --config=release_build \
-            --macos_cpus=arm64 --define=MOZKEY_INSTALLABLE=1 //mac:package
+          bazelisk build --config=macos_audio_context --config=release_build \
+            --macos_cpus=arm64 //mac:package_files //base:mozc_version_txt
+          python3 -B -m mac.audio_context.build_side_by_side build \
+            --input bazel-bin/mac/package_files.zip \
+            --companion "$RUNNER_TEMP/Mozkey Audio Context.app" \
+            --version-file bazel-bin/base/mozc_version.txt \
+            --output ../dist-mozkey-audio/Mozkey-Audio-Context-Side-by-Side-arm64.pkg
 
-      - name: Check the package contents
+      - name: Verify the package can only install the audio edition
         run: |
           inspection_dir="$(mktemp -d "$RUNNER_TEMP/mozkey-package.XXXXXX")"
-          /usr/sbin/pkgutil --expand-full src/bazel-bin/mac/Mozc.pkg "$inspection_dir/expanded"
-          python3 - "$inspection_dir/expanded" <<'PY'
-          from pathlib import Path
-          import subprocess
-          import sys
-
-          root = Path(sys.argv[1])
-          preinstall, = root.rglob("preinstall")
-          expected = Path("src/bazel-bin/mac/preflight.sh")
-          if preinstall.read_bytes() != expected.read_bytes():
-              sys.exit("The packaged installer check differs from the generated release preflight")
-          if "_mozkey_valid_pkg_version" not in preinstall.read_text():
-              sys.exit("The package is missing the release preflight checks")
-          executable, = root.glob("**/Mozc.app/Contents/MacOS/Mozc")
-          subprocess.run(["/usr/bin/lipo", str(executable), "-verify_arch", "arm64"],
-                         check=True)
-          PY
-          cp src/bazel-bin/mac/Mozc.pkg dist-mozkey-audio/Mozkey-Audio-Context-arm64.pkg
           cp src/mac/audio_context/README.md dist-mozkey-audio/README-ja.md
+          /usr/sbin/pkgutil --expand-full \
+            dist-mozkey-audio/Mozkey-Audio-Context-Side-by-Side-arm64.pkg "$inspection_dir/expanded"
+          cd src
+          python3 -B -m mac.audio_context.build_side_by_side verify \
+            --expanded "$inspection_dir/expanded"
 
-      - name: Upload the installer and audio capture app
+      - name: Upload the side-by-side installer
         uses: actions/upload-artifact@v6
         with:
           name: mozkey-audio-context-arm64-${{ github.run_id }}

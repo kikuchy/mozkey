@@ -13,7 +13,7 @@ private struct AudioContextSocket {
             confstr(_CS_DARWIN_USER_TEMP_DIR, buffer.baseAddress, buffer.count)
         }) == directorySize else { return false }
         let path = (String(cString: directory) as NSString)
-            .appendingPathComponent("mozkey-audio-context-v1.sock")
+            .appendingPathComponent("mozkey-audio-variant.sock")
         var address = sockaddr_un()
         let bytes = path.utf8CString
         let pathCapacity = MemoryLayout.size(ofValue: address.sun_path)
@@ -186,7 +186,7 @@ private final class AudioContextSession: ObservableObject {
             }
         }
         let delivered = socket.send((final ? "F\n" : "V\n") + words.suffix(16).joined(separator: "\n"))
-        status = delivered ? "取得中・Mozkeyに反映中" : "取得中・入力ソースでMozkeyを選択してください"
+        status = delivered ? "取得中・Mozkey 音声版に反映中" : "取得中・入力ソースでMozkey 音声版を選択してください"
     }
 }
 

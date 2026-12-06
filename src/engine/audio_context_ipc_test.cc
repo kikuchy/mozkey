@@ -25,8 +25,7 @@ TEST(AudioContextIpcTest, UsesAndClearsTermsThroughTheMacSocket) {
   const size_t size = confstr(_CS_DARWIN_USER_TEMP_DIR, temp.data(), temp.size());
   ASSERT_GT(size, 0);
   ASSERT_LE(size, temp.size());
-  const std::string path =
-      std::string(temp.data()) + "mozkey-audio-context-v1.sock";
+  const std::string path = std::string(temp.data()) + kAudioContextSocketName;
   ASSERT_LT(path.size(), sizeof(address.sun_path));
   if (access(path.c_str(), F_OK) == 0) {
     GTEST_SKIP() << "An existing Mozkey instance owns the socket";

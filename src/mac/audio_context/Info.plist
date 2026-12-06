@@ -7,7 +7,7 @@
   <key>CFBundleName</key>
   <string>Mozkey Audio Context</string>
   <key>CFBundleIdentifier</key>
-  <string>jp.mozkey.audiocontext</string>
+  <string>jp.mozkey.audio.context.capture</string>
   <key>CFBundleExecutable</key>
   <string>MozkeyAudioContext</string>
   <key>CFBundlePackageType</key>

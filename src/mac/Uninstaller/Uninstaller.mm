@@ -35,6 +35,7 @@
 
 #include <string>
 
+#include "base/const.h"
 #include "base/mac/mac_util.h"
 #include "base/url.h"
 #include "base/version.h"
@@ -73,7 +74,15 @@ bool OpenUninstallSurvey() { return [[NSWorkspace sharedWorkspace] openURL:kUnin
 bool DeleteFiles(const AuthorizationRef &auth) {
   const char *kRmPath = "/bin/rm";
   const char *rmArgs[] = {"-rf", nullptr, nullptr};
-#ifdef GOOGLE_JAPANESE_INPUT_BUILD
+#if defined(MOZKEY_MAC_AUDIO_CONTEXT_BUILD)
+  const char *kRemovePaths[] = {
+      MOZC_MAC_INSTALL_PATH,
+      "/Library/LaunchAgents/" MOZC_MAC_BUNDLE_ID ".Converter.plist",
+      "/Library/LaunchAgents/" MOZC_MAC_BUNDLE_ID ".Renderer.plist",
+      "/Applications/" MOZC_MAC_APP_NAME "/Mozkey Audio Context.app",
+      "/Applications/" MOZC_MAC_APP_NAME "/UninstallMozkeyAudioContext.app",
+      nullptr};
+#elif defined(GOOGLE_JAPANESE_INPUT_BUILD)
   const char *kRemovePaths[] = {
       "/Library/Input Methods/GoogleJapaneseInput.app",
       "/Library/LaunchAgents/com.google.inputmethod.Japanese.Converter.plist",

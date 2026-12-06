@@ -90,6 +90,8 @@ TEST(ZenzUnixSocketPathTest, ReturnsPlatformEndpoint) {
   EXPECT_FALSE(socket_path.empty());
 #if defined(__linux__)
   EXPECT_EQ(directory, root.path() + "/mozkey-zenz");
+#elif defined(MOZKEY_MAC_AUDIO_CONTEXT_BUILD)
+  EXPECT_EQ(directory.find("/tmp/mozkey_audio_zenz_"), 0);
 #else
   EXPECT_EQ(directory.find("/tmp/mozc_zenz_"), 0);
 #endif

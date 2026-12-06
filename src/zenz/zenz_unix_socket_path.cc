@@ -74,6 +74,9 @@ std::string GetZenzUnixSocketDirectory() {
 #elif defined(__linux__)
   const std::string root = GetValidatedRuntimeRoot();
   return root.empty() ? std::string() : absl::StrCat(root, "/mozkey-zenz");
+#elif defined(MOZKEY_MAC_AUDIO_CONTEXT_BUILD)
+  return absl::StrCat("/tmp/mozkey_audio_zenz_",
+                      static_cast<uint64_t>(::geteuid()));
 #else
   return absl::StrCat("/tmp/mozc_zenz_",
                       static_cast<uint64_t>(::geteuid()));

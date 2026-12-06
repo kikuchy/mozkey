@@ -169,6 +169,14 @@ platform(
     ],
 )
 
+config_setting(
+    name = "macos_audio_context",
+    define_values = {
+        "TARGET": "oss_macos",
+        "MOZKEY_MAC_AUDIO_CONTEXT": "1",
+    },
+)
+
 # Special target so as to define special macros for each platforms.
 # Don't depend on this directly. Use mozc_cc_(library|binary|test) rule instead.
 cc_library(
@@ -239,6 +247,9 @@ cc_library(
     ) + mozc_select_enable_usage_rewriter(
         off = ["NO_USAGE_REWRITER"],
     ) + select({
+        ":macos_audio_context": ["MOZKEY_MAC_AUDIO_CONTEXT_BUILD"],
+        "//conditions:default": [],
+    }) + select({
         ":dev_channel": ["CHANNEL_DEV=1"],
         "//conditions:default": [],
     }),

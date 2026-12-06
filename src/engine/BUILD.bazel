@@ -594,7 +594,10 @@ mozc_cc_test(
     size = "small",
     srcs = ["audio_context_ipc_test.cc"],
     tags = ["local", "manual"],
-    target_compatible_with = ["@platforms//os:macos"],
+    target_compatible_with = ["@platforms//os:macos"] + select({
+        "//:macos_audio_context": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
     deps = [
         ":audio_context_ipc",
         ":audio_context_reranker",
