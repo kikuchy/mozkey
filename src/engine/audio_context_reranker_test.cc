@@ -189,6 +189,46 @@ TEST(AudioContextRerankerTest, FindsKouseiHomophoneBelowTheFirstFive) {
             7);
 }
 
+TEST(AudioContextRerankerTest, UsesProofreadingCuesDespiteRepeatedMisrecognition) {
+  AudioContextBuffer buffer;
+  const std::array<std::string_view, 2> first{"原稿", "構成"};
+  const std::array<std::string_view, 2> second{"誤字", "構成"};
+  ASSERT_TRUE(buffer.Update(1, 1, kNow - 1s, true, first, kNow));
+  ASSERT_TRUE(buffer.Update(2, 1, kNow, true, second, kNow));
+  EXPECT_EQ(FindAudioContextPromotion("こうせい", kKousei,
+                                      buffer.Snapshot(kNow), kEnabled, kNow),
+            1);
+}
+
+TEST(AudioContextRerankerTest, UsesDesignCuesDespiteMisrecognition) {
+  AudioContextBuffer buffer;
+  const std::array<std::string_view, 3> words{"システム", "設計", "校正"};
+  ASSERT_TRUE(buffer.Update(1, 1, kNow, true, words, kNow));
+  const std::array candidates{kKousei[1], kKousei[0], kKousei[2]};
+  EXPECT_EQ(FindAudioContextPromotion("こうせい", candidates,
+                                      buffer.Snapshot(kNow), kEnabled, kNow),
+            1);
+}
+
+TEST(AudioContextRerankerTest, RequiresRecentFinalCuesWithoutAConflictingTopic) {
+  AudioContextBuffer buffer;
+  const std::array<std::string_view, 2> manuscript{"原稿", "構成"};
+  const std::array<std::string_view, 1> typo{"誤字"};
+  ASSERT_TRUE(buffer.Update(1, 1, kNow - 25s, true, typo, kNow));
+  ASSERT_TRUE(buffer.Update(2, 1, kNow, true, manuscript, kNow));
+  ASSERT_TRUE(buffer.Update(3, 1, kNow, false, typo, kNow));
+  EXPECT_FALSE(FindAudioContextPromotion("こうせい", kKousei,
+                                         buffer.Snapshot(kNow), kEnabled,
+                                         kNow));
+
+  const std::array<std::string_view, 2> design{"システム", "設計"};
+  ASSERT_TRUE(buffer.Update(3, 2, kNow, true, typo, kNow));
+  ASSERT_TRUE(buffer.Update(4, 1, kNow, true, design, kNow));
+  EXPECT_FALSE(FindAudioContextPromotion("こうせい", kKousei,
+                                         buffer.Snapshot(kNow), kEnabled,
+                                         kNow));
+}
+
 TEST(AudioContextRerankerTest, BoundsHistoryAndInputSize) {
   AudioContextBuffer buffer;
   const std::string oversized(97, 'x');

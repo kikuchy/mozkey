@@ -21,6 +21,9 @@ class AudioContextSnapshot {
  public:
   double EvidenceFor(std::string_view term,
                      AudioContextClock::time_point now) const;
+  bool HasFinalTermSince(std::string_view term,
+                         AudioContextClock::time_point since,
+                         AudioContextClock::time_point now) const;
 
  private:
   friend class AudioContextBuffer;

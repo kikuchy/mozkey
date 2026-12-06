@@ -44,7 +44,7 @@ TEST(AudioContextIpcTest, UsesAndClearsTermsThroughTheMacSocket) {
   ReadAudioContext();
   bool delivered = false;
   for (int attempt = 0; attempt < 100 && !delivered; ++attempt) {
-    delivered = send_message("F\n校正");
+    delivered = send_message("F\n原稿\n誤字\n構成");
     if (!delivered) {
       std::this_thread::sleep_for(20ms);
     }

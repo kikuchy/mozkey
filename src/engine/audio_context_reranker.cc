@@ -17,6 +17,39 @@ constexpr double kMaxEvidence = 2.0;
 constexpr double kVolatileWeight = 0.25;
 constexpr double kPromotionThreshold = 0.6;
 constexpr double kRankPenalty = 0.02;
+constexpr seconds kHomophoneCueWindow(20);
+constexpr double kHomophoneCueBonus = 1.5;
+constexpr double kConflictingMatchWeight = 0.25;
+
+struct HomophoneCue {
+  std::string_view preferred;
+  std::string_view alternative;
+};
+
+// A single ambiguous word or an unfinished hypothesis is weak evidence.
+// Each cue combines a domain term and a related activity from recent speech.
+HomophoneCue GetHomophoneCue(std::string_view reading,
+                             const AudioContextSnapshot& context,
+                             AudioContextClock::time_point now) {
+  if (reading != "こうせい") {
+    return {};
+  }
+  const auto heard = [&](std::string_view word) {
+    return context.HasFinalTermSince(word, now - kHomophoneCueWindow, now);
+  };
+  const bool proofreading =
+      (heard("原稿") || heard("ゲラ")) &&
+      (heard("誤字") || heard("脱字") || heard("誤字脱字") || heard("誤植") ||
+       heard("校閲"));
+  const bool design =
+      heard("設計") &&
+      (heard("システム") || heard("ネットワーク") || heard("サービス"));
+  if (proofreading == design) {
+    return {};
+  }
+  return proofreading ? HomophoneCue{"校正", "構成"}
+                      : HomophoneCue{"構成", "校正"};
+}
 
 }  // namespace
 
@@ -38,6 +71,20 @@ double AudioContextSnapshot::EvidenceFor(
     }
   }
   return std::min(evidence, kMaxEvidence);
+}
+
+bool AudioContextSnapshot::HasFinalTermSince(
+    std::string_view term, AudioContextClock::time_point since,
+    AudioContextClock::time_point now) const {
+  const auto it = observations_.find(term);
+  return it != observations_.end() &&
+         std::any_of(it->second.begin(), it->second.end(),
+                     [&](const Observation& observation) {
+                       return observation.is_final &&
+                              observation.spoken_at >= since &&
+                              observation.spoken_at <= now &&
+                              now - observation.spoken_at < retention_;
+                     });
 }
 
 AudioContextBuffer::AudioContextBuffer(seconds retention)
@@ -122,8 +169,19 @@ std::optional<size_t> FindAudioContextPromotion(
 
   const AudioContextCandidate& top = candidates.front();
   const double influence = std::min(options.influence, 1.0);
-  double best_score =
-      influence * context.EvidenceFor(top.value, now) + kPromotionThreshold;
+  const HomophoneCue cue = GetHomophoneCue(reading, context, now);
+  const auto evidence_for_candidate = [&](std::string_view value) {
+    const double direct = context.EvidenceFor(value, now);
+    if (cue.preferred.empty()) {
+      return direct;
+    }
+    if (value == cue.preferred) {
+      return direct + kHomophoneCueBonus;
+    }
+    return value == cue.alternative ? direct * kConflictingMatchWeight : direct;
+  };
+  double best_score = influence * evidence_for_candidate(top.value) +
+                      kPromotionThreshold;
   std::optional<size_t> promotion;
   const size_t limit = std::min(candidates.size(), kAudioContextCandidateLimit);
   for (size_t i = 1; i < limit; ++i) {
@@ -136,9 +194,8 @@ std::optional<size_t> FindAudioContextPromotion(
         static_cast<int64_t>(candidate.cost) - top.cost > kMaxCostDifference) {
       continue;
     }
-    const double score =
-        influence * context.EvidenceFor(candidate.value, now) -
-        kRankPenalty * (i - 1);
+    const double score = influence * evidence_for_candidate(candidate.value) -
+                         kRankPenalty * (i - 1);
     if (score > best_score) {
       best_score = score;
       promotion = i;
