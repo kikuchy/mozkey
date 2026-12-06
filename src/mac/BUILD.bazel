@@ -659,6 +659,10 @@ genrule(
     exec_compatible_with = ["@platforms//os:macos"],
     # Set local for `productsign` with the local KeyChain.
     local = True,
+    target_compatible_with = select({
+        "//:macos_audio_context": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
     # TODO(b/269007577): version_file, auto_updater_dir and build_type should be supported.
     tags = ["manual"],
     tools = [":build_package"],

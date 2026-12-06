@@ -1191,22 +1191,28 @@ TEST_F(MozcImkInputControllerTest, handleConfig) {
 }
 
 TEST_F(MozcImkInputControllerTest, SuppressLiveConversionForDictionaryTools) {
+#if defined(MOZKEY_MAC_AUDIO_CONTEXT_BUILD)
+#define MOZC_TEST_DICTIONARY_TOOL_PREFIX "jp.mozkey.inputmethod.AudioContext.Tool."
+#else
+#define MOZC_TEST_DICTIONARY_TOOL_PREFIX "org.mozc.inputmethod.Japanese.Tool."
+#endif
   struct TestCase {
     NSString *bundle_id;
     bool suppress;
   };
   const TestCase cases[] = {
-      {@"org.mozc.inputmethod.Japanese.Tool.DictionaryCostInspector", true},
-      {@"org.mozc.inputmethod.Japanese.Tool.DictionaryCostInspector.Other", false},
+      {@MOZC_TEST_DICTIONARY_TOOL_PREFIX "DictionaryCostInspector", true},
+      {@MOZC_TEST_DICTIONARY_TOOL_PREFIX "DictionaryCostInspector.Other", false},
       {@"com.example.DictionaryCostInspector", false},
-      {@"org.mozc.inputmethod.Japanese.Tool.DictionaryTool", true},
-      {@"org.mozc.inputmethod.Japanese.Tool.WordRegisterDialog", true},
-      {@"org.mozc.inputmethod.Japanese.Tool.ConfigDialog", false},
-      {@"org.mozc.inputmethod.Japanese.Tool.DictionaryTool.Other", false},
+      {@MOZC_TEST_DICTIONARY_TOOL_PREFIX "DictionaryTool", true},
+      {@MOZC_TEST_DICTIONARY_TOOL_PREFIX "WordRegisterDialog", true},
+      {@MOZC_TEST_DICTIONARY_TOOL_PREFIX "ConfigDialog", false},
+      {@MOZC_TEST_DICTIONARY_TOOL_PREFIX "DictionaryTool.Other", false},
       {@"com.example.DictionaryTool", false},
       {@"com.apple.TextEdit", false},
       {@"", false},
   };
+#undef MOZC_TEST_DICTIONARY_TOOL_PREFIX
   for (const auto &test : cases) {
     SCOPED_TRACE([test.bundle_id UTF8String]);
     ResetClientBundleIdentifier(test.bundle_id);
