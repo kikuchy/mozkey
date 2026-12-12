@@ -91,7 +91,7 @@ final class AudioCapture {
             let node = inputEngine.inputNode
             let format = node.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else { throw AudioContextError.noInput }
-            node.installTap(onBus: 0, bufferSize: 2048, format: format) { buffer, _ in
+            node.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
                 pipe.submit(buffer)
             }
             engine = inputEngine

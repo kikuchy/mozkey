@@ -46,8 +46,7 @@ private enum Recognizer {
         let japanese = Locale(identifier: "ja-JP")
         if SpeechTranscriber.isAvailable,
            let locale = await SpeechTranscriber.supportedLocale(equivalentTo: japanese) {
-            return .speech(SpeechTranscriber(locale: locale, transcriptionOptions: [],
-                reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange]))
+            return .speech(SpeechTranscriber(locale: locale, preset: .progressiveTranscription))
         }
         if let locale = await DictationTranscriber.supportedLocale(equivalentTo: japanese) {
             return .dictation(DictationTranscriber(locale: locale, preset: .progressiveLongDictation))
@@ -80,6 +79,12 @@ private enum Recognizer {
 
 @MainActor
 private final class AudioContextSession: ObservableObject {
+    private struct PreparedRecognition {
+        let recognizer: Recognizer
+        let analyzer: SpeechAnalyzer
+        let format: AVAudioFormat
+    }
+
     @Published var source: AudioSource = .microphone
     @Published var application = ""
     @Published private(set) var status = "停止中"
@@ -88,19 +93,31 @@ private final class AudioContextSession: ObservableObject {
     @Published private(set) var stopping = false
 
     private let socket = AudioContextSocket()
+    private var preparation: Task<PreparedRecognition, any Error>?
     private var task: Task<Void, Never>?
     private var reader: Task<Void, any Error>?
     private var input: AsyncStream<AnalyzerInput>.Continuation?
     private var audioPermissionHint = false
+    private var windowVisible = false
+
+    func windowOpened() {
+        windowVisible = true
+        if task == nil { _ = prepareIfNeeded() }
+    }
+
+    func windowClosed() {
+        windowVisible = false
+        stop()
+    }
 
     func start() {
         guard task == nil else { return }
         let source = source
         let application = application
         active = true
-        status = "音声認識を準備中…"
         _ = socket.send("C")
-        task = Task { await run(source: source, application: application) }
+        let preparation = prepareIfNeeded()
+        task = Task { await run(source: source, application: application, preparation: preparation) }
     }
 
     func stop() {
@@ -108,44 +125,71 @@ private final class AudioContextSession: ObservableObject {
         stopping = true
         status = "停止中…"
         transcript = ""
+        preparation?.cancel()
         task.cancel()
         reader?.cancel()
         input?.finish()
         _ = socket.send("C")
     }
 
-    private func run(source: AudioSource, application: String) async {
+    private func prepareIfNeeded() -> Task<PreparedRecognition, any Error> {
+        if let preparation { return preparation }
+        status = "音声認識を準備中…"
+        let task = Task {
+            do {
+                let recognizer = try await Recognizer.japanese()
+                let module = recognizer.module
+                if let installer = try await AssetInventory.assetInstallationRequest(supporting: [module]) {
+                    try Task.checkCancellation()
+                    status = "日本語認識モデルを準備中…"
+                    try await installer.downloadAndInstall()
+                }
+                try Task.checkCancellation()
+                guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module]) else {
+                    throw AudioContextError.noInput
+                }
+                let options = SpeechAnalyzer.Options(priority: .high, modelRetention: .lingering)
+                let analyzer = SpeechAnalyzer(modules: [module], options: options)
+                try await analyzer.prepareToAnalyze(in: format)
+                if !active { status = "認識開始できます" }
+                return PreparedRecognition(recognizer: recognizer, analyzer: analyzer, format: format)
+            } catch {
+                preparation = nil
+                if !active { status = error.localizedDescription }
+                throw error
+            }
+        }
+        preparation = task
+        return task
+    }
+
+    private func run(
+        source: AudioSource, application: String, preparation: Task<PreparedRecognition, any Error>
+    ) async {
         let capture = AudioCapture()
         var analyzer: SpeechAnalyzer?
         var failure: String?
         do {
-            let recognition = try await Recognizer.japanese()
-            let module = recognition.module
-            if let installer = try await AssetInventory.assetInstallationRequest(supporting: [module]) {
-                status = "日本語認識モデルを準備中…"
-                try await installer.downloadAndInstall()
-            }
+            let prepared = try await preparation.value
+            self.preparation = nil
+            analyzer = prepared.analyzer
             try Task.checkCancellation()
-            guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module]) else {
-                throw AudioContextError.noInput
-            }
-            let audioAnalyzer = SpeechAnalyzer(modules: [module])
-            analyzer = audioAnalyzer
+            status = "音声の取得を開始中…"
             let (samples, continuation) = AsyncStream<AnalyzerInput>.makeStream(bufferingPolicy: .bufferingNewest(32))
             input = continuation
-            let pipe = AudioPipe(target: format, output: continuation)
+            let pipe = AudioPipe(target: prepared.format, output: continuation)
             reader = Task {
-                try await recognition.read { [weak self] text, final in
+                try await prepared.recognizer.read { [weak self] text, final in
                     self?.publish(text, final: final)
                 }
             }
-            try await audioAnalyzer.start(inputSequence: samples)
-            try Task.checkCancellation()
+            // Buffer the first samples while the analyzer attaches to the stream.
             audioPermissionHint = source != .microphone
             try await capture.start(source: source, bundleID: application, pipe: pipe)
             try Task.checkCancellation()
             audioPermissionHint = false
             status = "取得中"
+            try await prepared.analyzer.start(inputSequence: samples)
             try await reader?.value
         } catch is CancellationError {
         } catch {
@@ -169,6 +213,7 @@ private final class AudioContextSession: ObservableObject {
         stopping = false
         audioPermissionHint = false
         status = failure ?? "停止中"
+        if windowVisible && failure == nil { _ = prepareIfNeeded() }
     }
 
     private func publish(_ text: AttributedString, final: Bool) {
@@ -224,8 +269,11 @@ private struct AudioContextView: View {
         }
         .formStyle(.grouped)
         .frame(minWidth: 440, minHeight: 220)
-        .onAppear(perform: refreshApplications)
-        .onDisappear { session.stop() }
+        .onAppear {
+            session.windowOpened()
+            refreshApplications()
+        }
+        .onDisappear { session.windowClosed() }
     }
 
     private func refreshApplications() {
