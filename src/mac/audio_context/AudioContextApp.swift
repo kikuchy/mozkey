@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import Darwin
 import NaturalLanguage
 import Speech
